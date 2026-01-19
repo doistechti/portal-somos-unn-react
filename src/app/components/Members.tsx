@@ -2,6 +2,7 @@ import { Linkedin } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
 import { MemberData } from './MemberProfile';
 
+
 interface MembersProps {
   onMemberClick: (member: MemberData) => void;
 }

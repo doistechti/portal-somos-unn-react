@@ -3,6 +3,69 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { memberApi } from "./memberApi";
 import type { MemberAdminRequest } from "./memberTypes";
 
+/**
+ * ✅ Toast simples (sem biblioteca) para feedback padrão
+ */
+type ToastType = "success" | "error" | "info";
+
+function Toast({
+                   open,
+                   type = "info",
+                   message,
+                   onClose,
+                   durationMs = 3000,
+               }: {
+    open: boolean;
+    type?: ToastType;
+    message: string;
+    onClose: () => void;
+    durationMs?: number;
+}) {
+    useEffect(() => {
+        if (!open) return;
+        const t = setTimeout(onClose, durationMs);
+        return () => clearTimeout(t);
+    }, [open, durationMs, onClose]);
+
+    if (!open) return null;
+
+    const tone =
+        type === "success"
+            ? "border-emerald-200 bg-emerald-50 text-emerald-900"
+            : type === "error"
+                ? "border-rose-200 bg-rose-50 text-rose-900"
+                : "border-slate-200 bg-white text-slate-900";
+
+    return (
+        <div className="fixed right-4 top-4 z-[9999] w-[360px] max-w-[90vw]">
+            <div className={`rounded-2xl border p-4 shadow-sm ${tone}`}>
+                <div className="flex items-start justify-between gap-3">
+                    <p className="text-sm font-medium leading-5">{message}</p>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className="text-xs font-semibold opacity-70 hover:opacity-100"
+                    >
+                        Fechar
+                    </button>
+                </div>
+            </div>
+        </div>
+    );
+}
+
+/**
+ * ✅ Normaliza erro em mensagem amigável
+ */
+function getErrorMessage(
+    err: unknown,
+    fallback = "Ocorreu um erro. Tente novamente."
+) {
+    if (err instanceof Error) return err.message || fallback;
+    if (typeof err === "string") return err;
+    return fallback;
+}
+
 const empty: MemberAdminRequest = {
     name: "",
     role: "",
@@ -30,49 +93,117 @@ export default function MemberForm() {
     const [loading, setLoading] = useState(isEdit);
     const [saving, setSaving] = useState(false);
 
+    /**
+     * ✅ CORREÇÃO MANTIDA:
+     * Especialidades ficam em string (texto livre com vírgula).
+     * Conversão para array apenas no submit.
+     */
+    const [expertiseText, setExpertiseText] = useState("");
+
+    /**
+     * ✅ Toast state
+     */
+    const [toastOpen, setToastOpen] = useState(false);
+    const [toastType, setToastType] = useState<ToastType>("info");
+    const [toastMsg, setToastMsg] = useState("");
+
+    function showToast(type: ToastType, message: string) {
+        setToastType(type);
+        setToastMsg(message);
+        setToastOpen(true);
+    }
+
     useEffect(() => {
-        if (!isEdit) return;
+        if (!isEdit) {
+            // Novo: limpa tudo e mantém coerência com expertiseText
+            setForm(empty);
+            setExpertiseText("");
+            setLoading(false);
+            return;
+        }
 
         (async () => {
-            setLoading(true);
-            const m = await memberApi.getAdmin(id!);
+            try {
+                setLoading(true);
 
-            setForm({
-                name: m.name ?? "",
-                role: m.role ?? "",
-                company: m.company ?? "",
-                imageUrl: m.imageUrl ?? "",
-                bio: m.bio ?? "",
-                companyDescription: m.companyDescription ?? "",
-                location: m.location ?? "",
-                memberSince: m.memberSince ?? "",
-                expertise: m.expertise ?? [],
-                linkedinUrl: m.social?.linkedin ?? "",
-                instagramUrl: m.social?.instagram ?? "",
-                email: m.social?.email ?? "",
-                websiteUrl: m.social?.website ?? "",
-                orderIndex: m.orderIndex ?? 0,
-                active: !!m.active,
-            });
+                const m = await memberApi.getAdmin(id!);
 
-            setLoading(false);
+                const nextForm: MemberAdminRequest = {
+                    name: m.name ?? "",
+                    role: m.role ?? "",
+                    company: m.company ?? "",
+                    imageUrl: m.imageUrl ?? "",
+                    bio: m.bio ?? "",
+                    companyDescription: m.companyDescription ?? "",
+                    location: m.location ?? "",
+                    memberSince: m.memberSince ?? "",
+                    expertise: m.expertise ?? [],
+                    linkedinUrl: m.social?.linkedin ?? "",
+                    instagramUrl: m.social?.instagram ?? "",
+                    email: m.social?.email ?? "",
+                    websiteUrl: m.social?.website ?? "",
+                    orderIndex: m.orderIndex ?? 0,
+                    active: !!m.active,
+                };
+
+                setForm(nextForm);
+
+                /**
+                 * ✅ CORREÇÃO MANTIDA:
+                 * Array -> string SOMENTE ao carregar (edição)
+                 */
+                setExpertiseText((nextForm.expertise ?? []).join(", "));
+            } catch (err) {
+                showToast("error", getErrorMessage(err, "Falhou ao carregar o membro."));
+            } finally {
+                setLoading(false);
+            }
         })();
     }, [isEdit, id]);
 
-    function set<K extends keyof MemberAdminRequest>(
-        key: K,
-        value: MemberAdminRequest[K]
-    ) {
+    function set<K extends keyof MemberAdminRequest>(key: K, value: MemberAdminRequest[K]) {
+        /**
+         * ✅ CORREÇÃO MANTIDA:
+         * Não reescrever expertiseText aqui.
+         * (Isso era a causa de travar/pular no input de especialidades.)
+         */
         setForm((prev) => ({ ...prev, [key]: value }));
     }
 
     async function onSubmit(e: React.FormEvent) {
         e.preventDefault();
         setSaving(true);
+
         try {
-            if (isEdit) await memberApi.update(id!, form);
-            else await memberApi.create(form);
-            nav("/admin/members");
+            /**
+             * ✅ CORREÇÃO MANTIDA:
+             * Converte "a, b, c" -> ["a","b","c"] só no submit.
+             */
+            const payload: MemberAdminRequest = {
+                ...form,
+                expertise: expertiseText
+                    .split(",")
+                    .map((s) => s.trim())
+                    .filter(Boolean),
+            };
+
+            /**
+             * ✅ Validação do orderIndex (evita NaN / vazio)
+             */
+            if (!Number.isFinite(payload.orderIndex)) {
+                showToast("error", "A ordem é obrigatória e precisa ser um número válido.");
+                return;
+            }
+
+            if (isEdit) await memberApi.update(id!, payload);
+            else await memberApi.create(payload);
+
+            showToast("success", isEdit ? "Membro atualizado com sucesso." : "Membro criado com sucesso.");
+
+            // UX: pequeno delay para o usuário ver o toast antes de navegar
+            setTimeout(() => nav("/admin/members"), 400);
+        } catch (err) {
+            showToast("error", getErrorMessage(err, "Falhou ao salvar o membro."));
         } finally {
             setSaving(false);
         }
@@ -88,6 +219,14 @@ export default function MemberForm() {
 
     return (
         <div className="space-y-4">
+            {/* ✅ Toast padrão da página */}
+            <Toast
+                open={toastOpen}
+                type={toastType}
+                message={toastMsg}
+                onClose={() => setToastOpen(false)}
+            />
+
             {/* Header */}
             <div className="flex items-start justify-between gap-3">
                 <div>
@@ -178,16 +317,9 @@ export default function MemberForm() {
                         <Field label="Especialidades (separe por vírgula)" className="md:col-span-2">
                             <input
                                 className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-300"
-                                value={(form.expertise ?? []).join(", ")}
-                                onChange={(e) =>
-                                    set(
-                                        "expertise",
-                                        e.target.value
-                                            .split(",")
-                                            .map((s) => s.trim())
-                                            .filter(Boolean)
-                                    )
-                                }
+                                value={expertiseText}
+                                onChange={(e) => setExpertiseText(e.target.value)}
+                                placeholder="Ex: Marketing, Vendas, Tecnologia"
                             />
                         </Field>
 
@@ -226,6 +358,7 @@ export default function MemberForm() {
                                         onChange={(e) => set("linkedinUrl", e.target.value)}
                                     />
                                 </Field>
+
                                 <Field label="Instagram">
                                     <input
                                         className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-300"
@@ -233,6 +366,7 @@ export default function MemberForm() {
                                         onChange={(e) => set("instagramUrl", e.target.value)}
                                     />
                                 </Field>
+
                                 <Field label="E-mail">
                                     <input
                                         className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-300"
@@ -240,6 +374,7 @@ export default function MemberForm() {
                                         onChange={(e) => set("email", e.target.value)}
                                     />
                                 </Field>
+
                                 <Field label="Site">
                                     <input
                                         className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-300"
@@ -255,19 +390,25 @@ export default function MemberForm() {
                             <p className="mt-1 text-xs text-slate-500">Ordem e status.</p>
 
                             <div className="mt-4 space-y-4">
-                                <Field label="Ordem">
+                                <Field label="Ordem *">
                                     <input
                                         type="number"
+                                        min={0}
+                                        step={1}
+                                        required
                                         className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm outline-none focus:border-slate-300"
-                                        value={form.orderIndex ?? 0}
-                                        onChange={(e) => set("orderIndex", Number(e.target.value))}
+                                        // Permite mostrar vazio se estiver NaN (para o usuário corrigir)
+                                        value={Number.isFinite(form.orderIndex) ? form.orderIndex : ""}
+                                        onChange={(e) => {
+                                            const raw = e.target.value;
+                                            const n = raw === "" ? NaN : Number(raw);
+                                            set("orderIndex", n as any);
+                                        }}
                                     />
                                 </Field>
 
                                 <label className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-                  <span className="text-sm font-medium text-slate-800">
-                    Ativo
-                  </span>
+                                    <span className="text-sm font-medium text-slate-800">Ativo</span>
                                     <input
                                         type="checkbox"
                                         className="h-5 w-5 rounded border-slate-300"
@@ -315,9 +456,7 @@ function Field({
 }) {
     return (
         <label className={["block", className ?? ""].join(" ")}>
-      <span className="mb-1 block text-xs font-medium text-slate-600">
-        {label}
-      </span>
+            <span className="mb-1 block text-xs font-medium text-slate-600">{label}</span>
             {children}
         </label>
     );

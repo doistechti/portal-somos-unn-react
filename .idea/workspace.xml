@@ -4,15 +4,25 @@
     <option name="autoReloadType" value="SELECTIVE" />
   </component>
   <component name="ChangeListManager">
-    <list default="true" id="76ca62d2-35b1-4225-a2eb-b15743dd7d86" name="Changes" comment="" />
+    <list default="true" id="76ca62d2-35b1-4225-a2eb-b15743dd7d86" name="Changes" comment="">
+      <change afterPath="$PROJECT_DIR$/src/admin/ui/Toast.tsx" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/admin/utils/errorMessage.ts" afterDir="false" />
+      <change afterPath="$PROJECT_DIR$/src/app/types/MemberPublic.ts" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/.idea/workspace.xml" beforeDir="false" afterPath="$PROJECT_DIR$/.idea/workspace.xml" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/admin/members/MemberForm.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/admin/members/MemberForm.tsx" afterDir="false" />
+      <change beforePath="$PROJECT_DIR$/src/app/components/Members.tsx" beforeDir="false" afterPath="$PROJECT_DIR$/src/app/components/Members.tsx" afterDir="false" />
+    </list>
     <option name="SHOW_DIALOG" value="false" />
     <option name="HIGHLIGHT_CONFLICTS" value="true" />
     <option name="HIGHLIGHT_NON_ACTIVE_CHANGELIST" value="false" />
     <option name="LAST_RESOLUTION" value="IGNORE" />
   </component>
-  <component name="ProjectColorInfo"><![CDATA[{
-  "associatedIndex": 4
-}]]></component>
+  <component name="Git.Settings">
+    <option name="RECENT_GIT_ROOT_PATH" value="$PROJECT_DIR$" />
+  </component>
+  <component name="ProjectColorInfo">{
+  &quot;associatedIndex&quot;: 4
+}</component>
   <component name="ProjectId" id="38DpT3yFdRYxMtlyurTlIaUfsR3" />
   <component name="ProjectViewState">
     <option name="hideEmptyMiddlePackages" value="true" />
@@ -24,6 +34,7 @@
     "RunOnceActivity.ShowReadmeOnStart": "true",
     "RunOnceActivity.TerminalTabsStorage.copyFrom.TerminalArrangementManager.252": "true",
     "RunOnceActivity.typescript.service.memoryLimit.init": "true",
+    "git-widget-placeholder": "main",
     "kotlin-language-version-configured": "true",
     "node.js.detected.package.eslint": "true",
     "node.js.detected.package.tslint": "true",
@@ -51,6 +62,7 @@
       <option name="presentableId" value="Default" />
       <updated>1768344058182</updated>
       <workItem from="1768344062619" duration="4811000" />
+      <workItem from="1768701699411" duration="7872000" />
     </task>
     <servers />
   </component>
